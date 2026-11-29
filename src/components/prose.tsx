@@ -1,10 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { codeLabel, isNoteLink } from "@/lib/markdown";
 import { matchSuiteLink, type SuiteApp } from "@/lib/suite";
 import { useSuite } from "@/lib/suite-context";
+import { MetricoveBlock } from "./metricove-block";
 import { cn } from "@/lib/utils";
 
 // Lucide's "copy" and "check", inline: the buttons are added to sanitized HTML, outside React.
@@ -41,6 +42,7 @@ export function withCodeBlocks(html: string) {
   t.innerHTML = html;
   for (const pre of t.content.querySelectorAll("pre")) {
     const code = pre.querySelector("code");
+    if (code?.classList.contains("language-metricove")) continue;
     const box = document.createElement("div");
     box.className = "code-block";
     const bar = document.createElement("div");
@@ -97,10 +99,35 @@ export function withSuiteLinks(html: string, apps: SuiteApp[]) {
   return t.innerHTML;
 }
 
+type Part = { html: string } | { metricove: string };
+
+/**
+ * "metricove" blocks at the top level of the note become live blocks (a React component between
+ * two pieces of HTML). One inside a list or a quote stays a plain code block.
+ */
+export function splitMetricove(html: string): Part[] {
+  if (!html.includes("language-metricove") || typeof document === "undefined") return [{ html }];
+  const t = document.createElement("template");
+  t.innerHTML = html;
+  const sources: string[] = [];
+  for (const pre of [...t.content.children]) {
+    const code = pre.tagName === "PRE" ? pre.querySelector(":scope > code.language-metricove") : null;
+    if (!code) continue;
+    pre.replaceWith(document.createComment(`metricove:${sources.length}`));
+    sources.push(code.textContent ?? "");
+  }
+  const parts: Part[] = [];
+  t.innerHTML.split(/<!--metricove:(\d+)-->/).forEach((piece, i) => {
+    if (i % 2) parts.push({ metricove: sources[Number(piece)] });
+    else if (piece.trim()) parts.push({ html: piece });
+  });
+  return parts;
+}
+
 /** Rendered Markdown, with a copy button on every code block and cards for the links to the suite. */
 export function Prose({ html, className }: { html: string; className?: string }) {
   const { apps } = useSuite();
-  const full = useMemo(() => withSuiteLinks(withCodeBlocks(html), apps), [html, apps]);
+  const parts = useMemo(() => splitMetricove(withSuiteLinks(withCodeBlocks(html), apps)), [html, apps]);
   const router = useRouter();
 
   const onClick = async (e: React.MouseEvent) => {
@@ -127,5 +154,12 @@ export function Prose({ html, className }: { html: string; className?: string })
     }, 1600);
   };
 
-  return <article className={cn("prose-cairn", className)} onClick={onClick} dangerouslySetInnerHTML={{ __html: full }} />;
+  if (parts.length === 1 && "html" in parts[0]) return <article className={cn("prose-cairn", className)} onClick={onClick} dangerouslySetInnerHTML={{ __html: parts[0].html }} />;
+  return (
+    <article className={cn("prose-cairn", className)} onClick={onClick}>
+      {parts.map((part, i) => (
+        <Fragment key={i}>{"html" in part ? <div className="prose-part" dangerouslySetInnerHTML={{ __html: part.html }} /> : <MetricoveBlock source={part.metricove} />}</Fragment>
+      ))}
+    </article>
+  );
 }

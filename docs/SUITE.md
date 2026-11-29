@@ -51,6 +51,36 @@ Authorization: Bearer <SUITE_TOKEN>
 
 Les titres et les adresses seulement, jamais le contenu. Les notes à cadenas n'y sont jamais (le serveur ne peut pas les lire). `SUITE_TOKEN` n'ouvre que cette route, en lecture : il ne donne accès ni aux notes, ni au coffre, ni aux réglages. L'app qui l'utilise le garde côté serveur, jamais dans le navigateur.
 
+## Les chiffres de Metricove dans une note
+
+![Bloc Metricove](img/suite/metricove-bloc.png)
+
+Dans une note, « / » puis **Chiffres Metricove** ajoute ce bloc :
+
+````
+```metricove
+compte: @carnadzons
+posts: 8
+mesure: vues
+```
+````
+
+| Ligne | Contenu |
+| --- | --- |
+| `compte` | Un compte de Metricove : handle (`@carnadzons`), nom, ou un réseau (`instagram`). Vide : tous les comptes, additionnés. |
+| `posts` | Combien de derniers posts dans le graphique, de 0 (les chiffres seuls) à 20. 8 par défaut. |
+| `mesure` | Ce que montrent les barres : `vues`, `portée`, `likes`, `commentaires`, `partages` ou `enregistrements`. |
+
+Le bloc montre les abonnés, les vues, la portée et les interactions des 28 derniers jours, puis une barre par post (survoler une barre donne le texte du post et sa date). Les chiffres sont ceux que Metricove a lus sur les réseaux, à l'heure indiquée sous le bloc. Cairn les garde 2 minutes, le bouton ↻ les relit.
+
+### Connecter Metricove
+
+![Réglages Metricove](img/suite/metricove-reglages.png)
+
+Une fois : **Réglages > Metricove > Connecter Metricove**. Metricove demande ton accord (comme pour Claude), puis Cairn reçoit une clé **en lecture seule**. Elle est chiffrée dans la base de Cairn, et tu peux la retirer d'un côté (Déconnecter, dans Cairn) ou de l'autre (la liste des connecteurs, dans Metricove). Rien à changer dans Metricove : Cairn passe par son serveur MCP, celui que Claude utilise déjà. Le `API_TOKEN` de Metricove, qui peut écrire, n'est jamais demandé.
+
+L'adresse de Metricove vient de `METRICOVE_URL`, sinon de la ligne Metricove de `SUITE_APPS` (par défaut `https://metricove.antoinequarroz.ch`). `APP_URL` doit être l'adresse publique de Cairn : Metricove y renvoie le navigateur après l'accord.
+
 ## Ce qui reste à faire côté Alfred
 
 1. Un bouton « Note de réunion » sur un événement, qui ouvre l'adresse ci-dessus.

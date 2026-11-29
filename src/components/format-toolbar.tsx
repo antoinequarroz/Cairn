@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   Bold,
   CalendarDays,
   ChevronsDownUp,
@@ -53,7 +54,9 @@ import {
   type BlockFormat,
   type Edit,
   type InlineFormat,
+  insertBlock,
 } from "@/lib/md-format";
+import { BLOCK_TEMPLATE } from "@/lib/metricove";
 import type { NoteSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Kbd } from "./ui";
@@ -155,6 +158,15 @@ export const BLOCKS: Command[] = [
     run: (t, s, e) => fencedCode(t, s, e, "bash"),
   },
   { id: "table", section: "Blocs", label: "Tableau", hint: "Trois colonnes à remplir", Icon: Table, keywords: "tableau table colonnes grille", run: table },
+  {
+    id: "metricove",
+    section: "Blocs",
+    label: "Chiffres Metricove",
+    hint: "Abonnés, vues et derniers posts, à jour",
+    Icon: BarChart3,
+    keywords: "metricove statistiques stats chiffres abonnes vues reseaux sociaux graphique instagram tiktok",
+    run: (t, s, e) => insertBlock(t, s, e, BLOCK_TEMPLATE, [21, 21]),
+  },
   { id: "divider", section: "Blocs", label: "Séparateur", hint: "Une ligne horizontale", Icon: Minus, keywords: "separateur ligne divider hr", run: divider },
   {
     id: "upload",
