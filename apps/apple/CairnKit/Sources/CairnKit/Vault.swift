@@ -24,6 +24,12 @@ public struct VaultItemRow: Codable, Hashable, Sendable, Identifiable {
     public let id: String
     public var data: String
     public var updatedAt: String
+
+    public init(id: String, data: String, updatedAt: String) {
+        self.id = id
+        self.data = data
+        self.updatedAt = updatedAt
+    }
 }
 
 /// What is inside an item's blob. Same fields as the web app (src/lib/types.ts). Fields this app

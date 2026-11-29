@@ -58,6 +58,7 @@ Une seule app SwiftUI pour le Mac et l'iPhone ([apps/apple](../apps/apple/README
 - [x] Coffre et notes à cadenas dans l'app, déchiffrés sur l'appareil, déverrouillage par Face ID / Touch ID
 - [x] Remplissage automatique des mots de passe (extension pour iPhone et Mac)
 - [x] Hors ligne dans les apps : copie des notes sur l'appareil, modifications envoyées au retour du réseau, conflits gardés en copie
+- [x] Coffre modifiable hors ligne dans les apps, chiffré dans la file, conflits gardés en copie
 - [ ] **Mac** : raccourci global de capture, agent SSH qui sert les clés du coffre
 - [ ] **iPhone** : partage vers Cairn
 - [ ] Le code du chiffrement embarqué dans l'app, et plus servi par le VPS

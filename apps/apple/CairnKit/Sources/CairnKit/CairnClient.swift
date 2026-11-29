@@ -12,6 +12,9 @@ public enum CairnError: LocalizedError, Equatable {
     case wrongPassword(String)
     /// The note changed on another device since this edit started. Carries the server's version.
     case conflict(Note)
+    /// The vault item changed on another device since this edit started. Carries the server's
+    /// version, still encrypted.
+    case vaultConflict(VaultItemRow)
     case notFound
     case server(Int, String)
     case network(String)
@@ -24,6 +27,7 @@ public enum CairnError: LocalizedError, Equatable {
         case let .needCode(message): message ?? "Code de double authentification requis"
         case let .wrongPassword(message): message
         case .conflict: "Cette note a été modifiée ailleurs entre-temps"
+        case .vaultConflict: "Cet élément du coffre a été modifié ailleurs entre-temps"
         case .notFound: "Introuvable"
         case let .server(status, message): message.isEmpty ? "Erreur du serveur (\(status))" : message
         case let .network(message): message
@@ -211,8 +215,15 @@ public actor CairnClient {
         return try decode(VaultItemReply.self, data).item
     }
 
-    public func updateVaultItem(_ id: String, _ blob: String) async throws -> VaultItemRow {
-        let (data, response) = try await send("PUT", "/api/vault/items/\(Self.escape(id))", json: ["data": blob] as [String: String])
+    /// With `ifUpdatedAt`, refuses to overwrite a newer version written elsewhere and throws
+    /// `.vaultConflict` with it.
+    public func updateVaultItem(_ id: String, _ blob: String, ifUpdatedAt: String? = nil) async throws -> VaultItemRow {
+        var payload = ["data": blob]
+        if let ifUpdatedAt { payload["ifUpdatedAt"] = ifUpdatedAt }
+        let (data, response) = try await send("PUT", "/api/vault/items/\(Self.escape(id))", json: payload)
+        if response.statusCode == 409, let reply = try? JSONDecoder().decode(VaultItemReply.self, from: data) {
+            throw CairnError.vaultConflict(reply.item)
+        }
         try check(response, data)
         return try decode(VaultItemReply.self, data).item
     }
