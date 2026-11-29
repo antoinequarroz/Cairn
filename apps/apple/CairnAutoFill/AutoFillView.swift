@@ -52,7 +52,9 @@ final class AutoFillModel {
         items = (snapshot?.items ?? []).compactMap { try? key.decrypt($0) }
         unlocked = true
         // Picked from the suggestions above the keyboard: fill it straight away.
-        if let recordID, let item = items.first(where: { $0.id == recordID }) { complete(item) }
+        // A login added offline may have got its server id since the suggestion was made.
+        let wanted = recordID.map { snapshot?.aliases?[$0] ?? $0 }
+        if let wanted, let item = items.first(where: { $0.id == wanted }) { complete(item) }
     }
 }
 

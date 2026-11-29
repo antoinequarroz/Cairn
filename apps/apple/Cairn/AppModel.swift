@@ -33,7 +33,8 @@ final class AppModel {
     var notes: [NoteSummary] { offline.notes }
     var folders: [Folder] { offline.folders }
     var folderTree: [FolderNode] { FolderNode.tree(folders) }
-    var pendingCount: Int { offline.pending.count }
+    /// Notes and vault: what signing out now would lose.
+    var pendingCount: Int { offline.pending.count + vault.pendingCount }
 
     private static let serverKey = "serverAddress"
     private let monitor = NWPathMonitor()
@@ -47,6 +48,7 @@ final class AppModel {
         if let url = CairnClient.serverURL(from: serverAddress), let token = Keychain.read(account: url.absoluteString) {
             client = CairnClient(baseURL: url, sessionToken: token.isEmpty ? nil : token)
             offline = OfflineFile.load(server: url.absoluteString) ?? OfflineState()
+            vault.start(server: url.absoluteString)
         }
         monitor.pathUpdateHandler = { [weak self] path in
             let online = path.status == .satisfied
@@ -89,6 +91,8 @@ final class AppModel {
         Keychain.save(token ?? "", account: url.absoluteString)
         UserDefaults.standard.set(url.absoluteString, forKey: Self.serverKey)
         if url.absoluteString != serverAddress { offline = OfflineFile.load(server: url.absoluteString) ?? OfflineState() }
+        // The vault's copy is written at each change, so reading it back loses nothing.
+        if url.absoluteString != serverAddress || client == nil { vault.start(server: url.absoluteString) }
         serverAddress = url.absoluteString
         client = candidate
         await reload()
@@ -115,7 +119,6 @@ final class AppModel {
         isLoading = true
         defer { isLoading = false }
         await sync()
-        if let client { try? await vault.load(client) }
     }
 
     func scheduleSync(after delay: Duration = .milliseconds(600)) {
@@ -127,6 +130,7 @@ final class AppModel {
         }
     }
 
+    /// Notes first, then the vault: both send what waits, in order, then take the server's state.
     func sync() async {
         guard let client else { return }
         if isSyncing { syncAgain = true; return }
@@ -144,6 +148,20 @@ final class AppModel {
             }
             unreachable = false
             persist()
+        } catch let error as CairnError {
+            if case .network = error { unreachable = true } else { report(error) }
+            return
+        } catch {
+            unreachable = true
+            return
+        }
+        do {
+            let conflicts = try await vault.sync(client)
+            if !conflicts.isEmpty {
+                errorMessage = conflicts.count == 1
+                    ? "« \(conflicts[0]) » a changé dans le coffre sur un autre appareil : ta version est gardée dans une copie."
+                    : "\(conflicts.count) éléments du coffre ont changé sur un autre appareil : tes versions sont gardées dans des copies."
+            }
         } catch let error as CairnError {
             if case .network = error { unreachable = true } else { report(error) }
         } catch {

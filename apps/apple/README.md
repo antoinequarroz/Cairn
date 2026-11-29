@@ -25,7 +25,7 @@ Une seule app SwiftUI pour le Mac et l'iPhone (et l'iPad), branchée sur le serv
 - Toutes les notes sont gardées sur l'appareil (les notes à cadenas restent chiffrées). Sans réseau, tu lis, cherches, crées, modifies, déplaces et supprimes comme d'habitude.
 - Les modifications attendent dans une file, dans l'ordre, et partent dès que le serveur répond : au retour du réseau, au retour dans l'app, ou avec « Synchroniser » dans le menu du compte. Le menu indique combien attendent.
 - Si une note a changé ailleurs entre-temps, rien n'est écrasé : la version du serveur reste, la tienne devient une note « … (conflit) » (chiffrée elle aussi pour une note à cadenas).
-- Le coffre se lit sans réseau (depuis sa copie chiffrée), mais ne se modifie qu'en ligne.
+- Le coffre aussi : sans réseau, tu ajoutes, modifies et supprimes des éléments une fois le coffre déverrouillé. Ils sont chiffrés sur l'appareil avant d'entrer dans la file, partent avec la même synchro, et les identifiants ajoutés hors ligne sont tout de suite proposés par le remplissage automatique. Si un élément a changé ailleurs entre-temps, la version du serveur reste et la tienne devient un élément « … (conflit) » (sans ce suffixe si le coffre s'est verrouillé avant la synchro).
 - Se déconnecter efface la copie de l'appareil ; l'app prévient s'il reste des modifications non envoyées.
 
 Pas encore : l'agent SSH sur Mac. Voir [docs/ROADMAP.md](../../docs/ROADMAP.md), étape 5.

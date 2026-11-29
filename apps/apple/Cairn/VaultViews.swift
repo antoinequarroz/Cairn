@@ -206,6 +206,10 @@ struct VaultItemView: View {
                 Section {
                     Text("Modifié \(CairnDate.parse(item.updatedAt).map { $0.formatted(.relative(presentation: .named)) } ?? "")")
                         .font(.caption).foregroundStyle(.secondary)
+                    if model.vault.isWaiting(item.id) {
+                        Label("Enregistré sur cet appareil, en attente de réseau", systemImage: "icloud.slash")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             .formStyle(.grouped)
@@ -219,10 +223,8 @@ struct VaultItemView: View {
             .sheet(isPresented: $editing) { VaultItemEditor(initial: item.data, id: item.id) }
             .confirmationDialog("Supprimer « \(item.data.name) » du coffre ?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Supprimer", role: .destructive) {
-                    Task {
-                        guard let client = model.client else { return }
-                        do { try await model.vault.delete(item.id, client: client) } catch { model.report(error) }
-                    }
+                    model.vault.delete(item.id)
+                    model.scheduleSync()
                 }
             }
         } else {
@@ -287,7 +289,6 @@ struct VaultItemEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State var data: VaultItemData
     let id: String?
-    @State private var saving = false
     @State private var error: String?
 
     init(initial: VaultItemData, id: String?) {
@@ -329,7 +330,7 @@ struct VaultItemEditor: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Annuler") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Enregistrer", action: save).disabled(saving || data.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button("Enregistrer", action: save).disabled(data.name.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
         }
@@ -343,18 +344,15 @@ struct VaultItemEditor: View {
         Binding(get: { data[keyPath: path] ?? "" }, set: { data[keyPath: path] = $0.isEmpty ? nil : $0 })
     }
 
+    /// On the device first: works without network, and leaves with the next sync.
     private func save() {
-        guard let client = model.client else { return }
-        saving = true
-        Task {
-            defer { saving = false }
-            do {
-                let saved = try await model.vault.save(data, id: id, client: client)
-                model.vault.selectedItemID = saved.id
-                dismiss()
-            } catch {
-                self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            }
+        do {
+            let saved = try model.vault.save(data, id: id)
+            model.vault.selectedItemID = saved.id
+            model.scheduleSync()
+            dismiss()
+        } catch {
+            self.error = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
         }
     }
 }

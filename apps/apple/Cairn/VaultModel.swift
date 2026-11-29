@@ -10,7 +10,9 @@ import Observation
 @Observable
 final class VaultModel {
     private(set) var meta: VaultMeta?
-    private(set) var rows: [VaultItemRow] = []
+    /// The items as this device has them (encrypted), with the changes made offline and the line
+    /// of those not sent yet.
+    private(set) var offline = VaultOfflineState()
     private(set) var items: [VaultItem] = []
     private(set) var key: VaultKey?
     /// `nil` until the server answered; false when the vault was never created (on the web).
@@ -20,33 +22,85 @@ final class VaultModel {
     var biometricsEnabled = VaultKeyStore.isEnabled
 
     var isUnlocked: Bool { key != nil }
+    var rows: [VaultItemRow] { offline.rows }
+    var pendingCount: Int { offline.pending.count }
+    func isWaiting(_ id: String) -> Bool { offline.hasPending(id) }
 
     private static let autoLock: Duration = .seconds(10 * 60)
     private var lockTask: Task<Void, Never>?
+    private var server = ""
+    private var isSyncing = false
+    private var syncAgain = false
 
-    // MARK: Loading
+    // MARK: Loading and sync
 
-    /// Without network, the encrypted copy kept for AutoFill serves: the vault can be read, not changed.
-    func load(_ client: CairnClient) async throws {
-        let meta: VaultMeta?
-        let rows: [VaultItemRow]
-        do {
-            (meta, rows) = try await client.vault()
-        } catch CairnError.network(let message) {
-            guard let snapshot = VaultCache.load() else { throw CairnError.network(message) }
-            if self.meta == nil {
-                self.meta = snapshot.meta
-                self.rows = snapshot.items
-                exists = true
-                decryptAll()
-            }
-            return
+    /// Picks up the copy kept on the device for this server, with the changes made offline: the
+    /// vault reads (and changes) without network right from the start.
+    func start(server: String) {
+        self.server = server
+        offline = VaultOfflineState()
+        meta = nil
+        exists = nil
+        if let snapshot = VaultCache.load(), snapshot.server == nil || snapshot.server == server {
+            meta = snapshot.meta
+            offline = snapshot.offline(for: server)
+            exists = true
         }
-        self.meta = meta
-        self.rows = rows
-        exists = meta != nil
-        if let meta { VaultCache.save(meta: meta, items: rows) }
         decryptAll()
+    }
+
+    /// Sends the changes made offline, in order, then takes the server's items. Returns the names
+    /// of the items that changed elsewhere meanwhile: the version written here was kept as a copy.
+    /// Network errors are thrown; the changes stay in line.
+    func sync(_ client: CairnClient) async throws -> [String] {
+        if isSyncing { syncAgain = true; return [] }
+        isSyncing = true
+        defer { isSyncing = false }
+        var conflicts: [String] = []
+        repeat {
+            syncAgain = false
+            conflicts += try await push(client)
+            let (meta, serverRows) = try await client.vault()
+            self.meta = meta
+            exists = meta != nil
+            offline.merge(serverRows: meta == nil ? [] : serverRows)
+            persist()
+            decryptAll()
+            if key != nil { AutoFillIdentities.replace(with: items) }
+        } while syncAgain
+        return conflicts
+    }
+
+    private func push(_ client: CairnClient) async throws -> [String] {
+        var conflicts: [String] = []
+        while let op = offline.begin() {
+            let result: VaultOpResult
+            do {
+                result = try await VaultSync.send(op, api: client)
+            } catch {
+                offline.abort()
+                throw error
+            }
+            let name = items.first { $0.id == op.itemID }?.data.name
+            if case .conflict = result { conflicts.append(name ?? "Un élément") }
+            if let changed = offline.finish(op, result, relabel: relabel), selectedItemID == changed.old {
+                selectedItemID = changed.new
+            }
+            persist()
+        }
+        return conflicts
+    }
+
+    /// The copy kept after a conflict is named "… (conflit)", when the vault is open to rename it.
+    private func relabel(_ blob: String) -> String? {
+        guard let key, var data = try? key.decrypt(VaultItemRow(id: "", data: blob, updatedAt: "")).data else { return nil }
+        data.name += " (conflit)"
+        return try? key.encrypt(data)
+    }
+
+    /// The encrypted copy, for the next launch and the AutoFill extension.
+    private func persist() {
+        if let meta { VaultCache.save(meta: meta, state: offline, server: server) }
     }
 
     // MARK: Locking
@@ -101,7 +155,7 @@ final class VaultModel {
     func forget() {
         lock()
         meta = nil
-        rows = []
+        offline = VaultOfflineState()
         exists = nil
         VaultKeyStore.disable()
         biometricsEnabled = false
@@ -139,27 +193,31 @@ final class VaultModel {
 
     // MARK: Items
 
-    func save(_ data: VaultItemData, id: String?, client: CairnClient) async throws -> VaultItem {
+    /// Saved on the device first, encrypted, and sent with the next sync: works without network.
+    func save(_ data: VaultItemData, id: String?) throws -> VaultItem {
         guard let key else { throw VaultError.unsupported("coffre verrouillé") }
+        guard meta != nil else { throw VaultError.unsupported("coffre introuvable") }
         touch()
         let blob = try key.encrypt(data)
         let row: VaultItemRow
-        if let id { row = try await client.updateVaultItem(id, blob) } else { row = try await client.addVaultItem(blob) }
-        rows.removeAll { $0.id == row.id }
-        rows.insert(row, at: 0)
-        if let meta { VaultCache.save(meta: meta, items: rows) }
+        if let id {
+            guard let edited = offline.editLocal(id, blob: blob) else { throw CairnError.notFound }
+            row = edited
+        } else {
+            row = offline.addLocal(blob)
+        }
+        persist()
         decryptAll()
         AutoFillIdentities.replace(with: items)
         return VaultItem(id: row.id, updatedAt: row.updatedAt, data: data)
     }
 
-    func delete(_ id: String, client: CairnClient) async throws {
+    func delete(_ id: String) {
         touch()
-        try await client.deleteVaultItem(id)
-        rows.removeAll { $0.id == id }
-        if let meta { VaultCache.save(meta: meta, items: rows) }
+        offline.deleteLocal(id)
+        persist()
         decryptAll()
-        if selectedItemID == id { selectedItemID = nil }
+        if let selected = selectedItemID, offline.resolve(selected) == offline.resolve(id) { selectedItemID = nil }
         AutoFillIdentities.replace(with: items)
     }
 

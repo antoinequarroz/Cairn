@@ -10,16 +10,32 @@ public enum VaultCache {
 
     public struct Snapshot: Codable, Sendable {
         public var meta: VaultMeta
+        /// As the device has them: the changes made offline are already applied.
         public var items: [VaultItemRow]
         public var savedAt: Date
+        /// The changes made offline, not sent yet (encrypted like the items), for `server` only.
+        public var pending: [VaultPendingOp]?
+        public var aliases: [String: String]?
+        public var server: String?
+
+        /// The offline state to continue from, when this copy belongs to that server.
+        public func offline(for server: String) -> VaultOfflineState {
+            var state = VaultOfflineState(rows: items)
+            if self.server == server {
+                state.pending = pending ?? []
+                state.aliases = aliases ?? [:]
+            }
+            return state
+        }
     }
 
     static var fileURL: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)?.appendingPathComponent("vault.json")
     }
 
-    public static func save(meta: VaultMeta, items: [VaultItemRow]) {
-        guard let url = fileURL, let data = try? JSONEncoder().encode(Snapshot(meta: meta, items: items, savedAt: Date())) else { return }
+    public static func save(meta: VaultMeta, state: VaultOfflineState, server: String) {
+        let snapshot = Snapshot(meta: meta, items: state.rows, savedAt: Date(), pending: state.pending, aliases: state.aliases, server: server)
+        guard let url = fileURL, let data = try? JSONEncoder().encode(snapshot) else { return }
         #if os(iOS)
         try? data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         #else
