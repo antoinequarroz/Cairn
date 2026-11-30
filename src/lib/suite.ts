@@ -20,7 +20,7 @@ const KNOWN: Record<string, { role: string; color: string }> = {
 };
 
 /** The apps of the suite when SUITE_APPS is not set. */
-export const DEFAULT_SUITE = "Alfred=https://alfred.postmelo.ch,Metricove=https://metricove.antoinequarroz.ch,TickUp=https://tickup.postmelo.ch";
+export const DEFAULT_SUITE = "Alfred=https://alfred.postmelo.ch,Metricove=https://metricove.postmelo.ch,TickUp=https://tickup.postmelo.ch";
 
 const origin = (url: string) => {
   try {
