@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AiSettings } from "@/components/ai-settings";
 import { ImportNotes } from "@/components/import-notes";
+import { MetricoveSettings } from "@/components/metricove-settings";
 import { SecuritySettings } from "@/components/security-settings";
 import { Button, Field, inputClass, PageHeader } from "@/components/ui";
 import { api } from "@/lib/utils";
@@ -76,6 +77,8 @@ export default function SettingsPage() {
           {source && <SecuritySettings passwordRequired={source.source !== "none"} />}
 
           <AiSettings />
+
+          <MetricoveSettings />
 
           <ImportNotes />
 

@@ -230,6 +230,10 @@ body::before {
   line-height: 1.65;
   overflow-wrap: anywhere;
 }
+.prose-cairn .prose-part {
+  display: contents;
+}
+.prose-cairn > .prose-part:first-child > :first-child,
 .prose-cairn > :first-child {
   margin-top: 0;
 }
