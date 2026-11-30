@@ -79,7 +79,7 @@ Le bloc montre les abonnés, les vues, la portée et les interactions des 28 der
 
 Une fois : **Réglages > Metricove > Connecter Metricove**. Metricove demande ton accord (comme pour Claude), puis Cairn reçoit une clé **en lecture seule**. Elle est chiffrée dans la base de Cairn, et tu peux la retirer d'un côté (Déconnecter, dans Cairn) ou de l'autre (la liste des connecteurs, dans Metricove). Rien à changer dans Metricove : Cairn passe par son serveur MCP, celui que Claude utilise déjà. Le `API_TOKEN` de Metricove, qui peut écrire, n'est jamais demandé.
 
-L'adresse de Metricove vient de `METRICOVE_URL`, sinon de la ligne Metricove de `SUITE_APPS` (par défaut `https://metricove.antoinequarroz.ch`). `APP_URL` doit être l'adresse publique de Cairn : Metricove y renvoie le navigateur après l'accord.
+L'adresse de Metricove vient de `METRICOVE_URL`, sinon de la ligne Metricove de `SUITE_APPS` (par défaut `https://metricove.postmelo.ch`). `APP_URL` doit être l'adresse publique de Cairn : Metricove y renvoie le navigateur après l'accord.
 
 ## Ce qui reste à faire côté Alfred
 

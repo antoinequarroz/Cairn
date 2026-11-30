@@ -23,7 +23,7 @@ describe("apps de la suite", () => {
 describe("liens vers la suite", () => {
   it("recognises the app and what the page is", () => {
     expect(matchSuiteLink("https://alfred.postmelo.ch/events/12", apps)).toMatchObject({ app: { name: "Alfred" }, kind: "Événement" });
-    expect(matchSuiteLink("https://metricove.antoinequarroz.ch/posts/abc", apps)?.kind).toBe("Publication");
+    expect(matchSuiteLink("https://metricove.postmelo.ch/posts/abc", apps)?.kind).toBe("Publication");
     expect(matchSuiteLink("https://tickup.postmelo.ch/p/CAIRN?issue=CAIRN-175", apps)?.kind).toBe("Ticket CAIRN-175");
     expect(matchSuiteLink("https://tickup.postmelo.ch/p/CAIRN", apps)?.kind).toBe("Projet");
   });
