@@ -4,9 +4,14 @@ import { matchSuiteLink, readReturnCookie, meetingMarkdown, meetingWhen, parseSu
 const apps = parseSuite(undefined, "https://cairn.postmelo.ch");
 
 describe("apps de la suite", () => {
-  it("lists Alfred, Metricove and TickUp by default", () => {
-    expect(apps.map((a) => a.name)).toEqual(["Alfred", "Metricove", "TickUp"]);
-    expect(apps[0]).toMatchObject({ url: "https://alfred.postmelo.ch", role: "Calendrier" });
+  it("lists Alfred, Metricove, TickUp, StickUp and Orbi by default", () => {
+    expect(apps.map((a) => a.name)).toEqual(["Alfred", "Metricove", "TickUp", "StickUp", "Orbi"]);
+    expect(apps[0]).toMatchObject({ url: "https://alfred.postmelo.ch", role: "Calendrier", icon: "alfred" });
+    expect(apps[3]).toMatchObject({ url: "https://stickup.postmelo.ch", role: "Tableau blanc", icon: "stickup" });
+  });
+
+  it("has no picto for an app it does not know", () => {
+    expect(parseSuite("Autre=https://autre.example.ch")[0]).toEqual({ name: "Autre", url: "https://autre.example.ch", role: "", color: "#6b7280" });
   });
 
   it("reads SUITE_APPS, leaves Cairn itself and broken entries out, and can be turned off", () => {
@@ -26,6 +31,7 @@ describe("liens vers la suite", () => {
     expect(matchSuiteLink("https://metricove.postmelo.ch/posts/abc", apps)?.kind).toBe("Publication");
     expect(matchSuiteLink("https://tickup.postmelo.ch/p/CAIRN?issue=CAIRN-175", apps)?.kind).toBe("Ticket CAIRN-175");
     expect(matchSuiteLink("https://tickup.postmelo.ch/p/CAIRN", apps)?.kind).toBe("Projet");
+    expect(matchSuiteLink("https://stickup.postmelo.ch/boards/abc", apps)).toMatchObject({ app: { name: "StickUp" }, kind: "Tableau" });
   });
 
   it("ignores other sites, look-alikes and relative links", () => {
