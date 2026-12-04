@@ -9,6 +9,8 @@ export type SuiteApp = {
   role: string;
   /** Its accent colour, for the dot on the menu and the cards. */
   color: string;
+  /** Its picto in public/brand/<icon>/, from the Postmelo identity kit. Absent for an app Cairn does not know. */
+  icon?: string;
 };
 
 const KNOWN: Record<string, { role: string; color: string }> = {
@@ -16,11 +18,14 @@ const KNOWN: Record<string, { role: string; color: string }> = {
   alfred: { role: "Calendrier", color: "#0f9f8f" },
   metricove: { role: "Réseaux sociaux", color: "#ff5a1f" },
   tickup: { role: "Projets", color: "#2f9e44" },
-  lamio: { role: "Suite", color: "#8b5cf6" },
+  stickup: { role: "Tableau blanc", color: "#f2b80c" },
+  orbi: { role: "Suivi et alertes", color: "#c026a3" },
+  lamio: { role: "Messagerie", color: "#8b5cf6" },
 };
 
 /** The apps of the suite when SUITE_APPS is not set. */
-export const DEFAULT_SUITE = "Alfred=https://alfred.postmelo.ch,Metricove=https://metricove.postmelo.ch,TickUp=https://tickup.postmelo.ch";
+export const DEFAULT_SUITE =
+  "Alfred=https://alfred.postmelo.ch,Metricove=https://metricove.postmelo.ch,TickUp=https://tickup.postmelo.ch,StickUp=https://stickup.postmelo.ch,Orbi=https://orbi.postmelo.ch";
 
 const origin = (url: string) => {
   try {
@@ -46,8 +51,9 @@ export function parseSuite(value: string | undefined, self?: string): SuiteApp[]
     const name = entry.slice(0, at).trim().slice(0, 40);
     const url = origin(entry.slice(at + 1).trim());
     if (!name || !url || url === own || apps.some((a) => a.url === url)) continue;
-    const known = KNOWN[name.toLowerCase()] ?? { role: "", color: "#6b7280" };
-    apps.push({ name, url, ...known });
+    const key = name.toLowerCase();
+    const known = KNOWN[key];
+    apps.push(known ? { name, url, ...known, icon: key } : { name, url, role: "", color: "#6b7280" });
   }
   return apps;
 }
@@ -73,7 +79,7 @@ function kindOf(url: URL) {
   if (issue && /^[A-Z][A-Z0-9]*-\d+$/.test(issue)) return `Ticket ${issue}`;
   if (/\/(events?|evenements?|rendez-vous|agenda)\b/.test(path)) return "Événement";
   if (/\/(posts?|publications?)\b/.test(path)) return "Publication";
-  if (/\/(dashboards?|tableaux?|stats|analytics|insights)\b/.test(path)) return "Tableau";
+  if (/\/(dashboards?|tableaux?|boards?|stats|analytics|insights)\b/.test(path)) return "Tableau";
   if (/\/(issues?|tickets?)\b/.test(path)) return "Ticket";
   if (/^\/p\/[^/]+/.test(path)) return "Projet";
   return "Page";

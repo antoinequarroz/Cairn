@@ -46,9 +46,13 @@ export function SuiteMenu({ className, align = "left" }: { className?: string; a
           <p className="px-2 pt-1 pb-1.5 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Suite PostMelo</p>
           {apps.map((app) => (
             <a key={app.url} role="menuitem" href={app.url} className="flex items-center gap-2.5 rounded-lg px-2 py-1.5 hover:bg-ink/[0.04]">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold text-white" style={{ background: app.color }}>
-                {app.name.slice(0, 1).toUpperCase()}
-              </span>
+              {app.icon ? (
+                <AppPicto slug={app.icon} />
+              ) : (
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg text-[13px] font-semibold text-white" style={{ background: app.color }}>
+                  {app.name.slice(0, 1).toUpperCase()}
+                </span>
+              )}
               <span className="flex min-w-0 flex-col">
                 <span className="text-[13px] font-medium">{app.name}</span>
                 {app.role && <span className="truncate text-[11.5px] text-ink-3">{app.role}</span>}
@@ -68,5 +72,17 @@ export function SuiteMenu({ className, align = "left" }: { className?: string; a
         </div>
       )}
     </div>
+  );
+}
+
+/** The app's picto from the Postmelo identity kit, light or dark with the theme (.theme-light / .theme-dark). */
+function AppPicto({ slug }: { slug: string }) {
+  return (
+    <span aria-hidden className="relative inline-block size-7 shrink-0">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/brand/${slug}/icon-light-128.png`} alt="" width={128} height={128} draggable={false} className="theme-light absolute inset-0 size-full" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={`/brand/${slug}/icon-dark-128.png`} alt="" width={128} height={128} draggable={false} className="theme-dark absolute inset-0 size-full" />
+    </span>
   );
 }

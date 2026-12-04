@@ -1,6 +1,6 @@
 # Cairn dans la suite PostMelo
 
-Cairn, Alfred, Metricove et TickUp forment la suite PostMelo. La **connexion unique** est assurée par le [Compte Postmelo](SECURITE.md#compte-postmelo) : rien ne change de ce côté. Ce document décrit ce que Cairn ajoute par-dessus : un menu pour passer d'une app à l'autre, des cartes pour les liens entre apps, et la « Note de réunion ».
+Cairn, Alfred, Metricove, TickUp, StickUp, Orbi et Lamio forment la suite PostMelo. La **connexion unique** est assurée par le [Compte Postmelo](SECURITE.md#compte-postmelo) : rien ne change de ce côté. Ce document décrit ce que Cairn ajoute par-dessus : un menu pour passer d'une app à l'autre, des cartes pour les liens entre apps, et la « Note de réunion ».
 
 ## Le menu des apps
 
@@ -8,7 +8,7 @@ Cairn, Alfred, Metricove et TickUp forment la suite PostMelo. La **connexion uni
 
 Le bouton en grille, à côté du logo (en haut à droite sur téléphone), liste les autres apps de la suite et le Compte Postmelo. Comme on est déjà connecté au compte, ouvrir Alfred depuis Cairn ne redemande pas de mot de passe.
 
-La liste vient de `SUITE_APPS` (voir le README). Par défaut : Alfred, Metricove et TickUp sur `*.postmelo.ch`. Le lien « Mon Compte Postmelo » n'apparaît que si `COMPTE_URL` est réglé.
+La liste vient de `SUITE_APPS` (voir le README). Par défaut : Alfred, Metricove, TickUp, StickUp et Orbi sur `*.postmelo.ch`. Chaque app connue de Cairn s'affiche avec son picto (`public/brand/<app>/`), les autres avec leur initiale. Le lien « Mon Compte Postmelo » n'apparaît que si `COMPTE_URL` est réglé.
 
 ## Les liens entre apps
 
