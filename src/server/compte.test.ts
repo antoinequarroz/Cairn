@@ -28,7 +28,7 @@ async function started() {
   const sent = new URL(url).searchParams;
   const pending = JSON.parse(Buffer.from(cookie, "base64url").toString()) as { state: string; nonce: string; verifier: string };
   const good = { iss: ISSUER, aud: "cairn", sub: "u-antoine", email: "antoine@exemple.ch", name: "Antoine", role: "admin", two_factor: true, nonce: pending.nonce, exp: NOW + 300, auth_time: NOW - 60 };
-  return { s, sent, cookie, pending, good, back: `https://cairn.exemple.ch/api/auth/compte/callback?code=abc&state=${pending.state}` };
+  return { s, sent, cookie, pending, good, back: `https://cairn.exemple.ch/api/auth/compte/callback?code=abc&state=${pending.state}&iss=${encodeURIComponent(ISSUER)}` };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -74,6 +74,32 @@ describe("connexion par le Compte Postmelo", () => {
     expect(person).toMatchObject({ id: "u-antoine", email: "antoine@exemple.ch", role: "admin", twoFactor: true });
     const token = calls.find((c) => c.url === `${ISSUER}/oauth2/token`)!;
     expect(String(token.init?.body)).toContain(`code_verifier=${pending.verifier}`);
+  });
+
+  it("demande deux preuves au compte quand Cairn a sa double authentification, et dit comment la connexion a été prouvée", async () => {
+    service(null);
+    const s = settings(ENV)!;
+    const strict = new URL((await startSignIn({ maxAge: COMPTE_MAX_AGE, twoFactors: true }, s)).url).searchParams;
+    expect(strict.get("acr_values")).toBe("urn:postmelo:acr:2fa");
+    expect(new URL((await startSignIn({ maxAge: COMPTE_MAX_AGE }, s)).url).searchParams.get("acr_values")).toBeNull();
+
+    const { cookie, good, back } = await started();
+    service({ ...good, acr: "urn:postmelo:acr:2fa", amr: ["pwd", "otp", "mfa"] });
+    expect(await finishSignIn(back, cookie, s)).toMatchObject({ level: 2, amr: ["pwd", "otp", "mfa"] });
+    // The account has a second factor, but this sign-in did not use it: level 1, and Cairn will ask its own code.
+    service({ ...good, two_factor: true, acr: "urn:postmelo:acr:1fa", amr: ["pwd"] });
+    expect(await finishSignIn(back, cookie, s)).toMatchObject({ twoFactor: true, level: 1 });
+    // An account service from before the levels: unknown.
+    service(good);
+    expect(await finishSignIn(back, cookie, s)).toMatchObject({ level: 0, amr: [] });
+  });
+
+  it("refuse une réponse sans l'adresse du compte, ou d'un autre service (RFC 9207)", async () => {
+    service(null);
+    const { s, cookie, good, back } = await started();
+    service(good);
+    await expect(finishSignIn(back.replace(/&iss=.*/, ""), cookie, s)).rejects.toThrow(/autre service/);
+    await expect(finishSignIn(back.replace(/&iss=.*/, "&iss=https%3A%2F%2Failleurs.exemple.ch%2Fapi%2Fauth"), cookie, s)).rejects.toThrow(/autre service/);
   });
 
   it("refuse un retour que ce navigateur n'a pas commencé", async () => {

@@ -16,8 +16,10 @@
 //  - only administrators of the account service come in, unless COMPTE_MEMBERS=true (Cairn has one
 //    space: whoever comes in reads every note);
 //  - the person must have proved who they are to the service in the last COMPTE_MAX_AGE seconds;
-//  - the account stands in for the password, not for the second factor: when two-factor is on here
-//    and the account has none, Cairn's own code is still asked (COMPTE_OK_COOKIE below).
+//  - when two-factor is on here, Cairn asks the account for a sign-in with two factors (acr_values,
+//    COMPTE-26): the account makes a weaker session sign in again with its code or a passkey. Only a
+//    sign-in that came back with two factors (person.level === 2) stands in for Cairn's code; any
+//    other still gets Cairn's own code (COMPTE_OK_COOKIE below).
 // The vault stays closed until the master password is typed, whoever signs in.
 import nodeCrypto from "node:crypto";
 
@@ -28,6 +30,9 @@ export const PENDING_COOKIE = "compte_pending";
 export const PENDING_MAX_AGE = 600;
 /** How recently the person must have signed in to the account service: 12 hours. */
 export const COMPTE_MAX_AGE = 12 * 3600;
+/** The levels of proof of the account (acr in the ID token): the password alone, or two factors. */
+export const ACR_1FA = "urn:postmelo:acr:1fa";
+export const ACR_2FA = "urn:postmelo:acr:2fa";
 
 export type Person = {
   /** Stable id of the person, the same in every tool. */
@@ -35,10 +40,14 @@ export type Person = {
   name: string;
   email: string;
   role: "admin" | "member";
-  /** The account is protected by a second factor. */
+  /** The account is protected by a second factor (not that this sign-in used it: see level). */
   twoFactor: boolean;
   /** When the person last proved who they are, in seconds since 1970. */
   authTime: number;
+  /** How this sign-in was proved: 2 = two factors (password and code, or a passkey), 1 = the password alone, 0 = unknown. */
+  level: 0 | 1 | 2;
+  /** The methods used (RFC 8176): pwd, otp, hwk or swk (passkey), user, mfa. */
+  amr: string[];
 };
 
 type Settings = { issuer: string; clientId: string; clientSecret: string; redirectUri: string };
@@ -84,8 +93,9 @@ const sha256 = async (value: string) => Buffer.from(await crypto.subtle.digest("
 /**
  * Step 1. Returns the address to send the browser to, and the value of the pending cookie.
  * `maxAge` (seconds) asks for a recent sign-in: older sessions must type their password again.
+ * `twoFactors` asks for two factors: a session opened with the password alone signs in again.
  */
-export async function startSignIn(options: { maxAge?: number; next?: string; app?: string } = { maxAge: COMPTE_MAX_AGE }, s = settings()) {
+export async function startSignIn(options: { maxAge?: number; twoFactors?: boolean; next?: string; app?: string } = { maxAge: COMPTE_MAX_AGE }, s = settings()) {
   if (!s) throw new Error("Connexion par compte non configurée");
   const meta = await endpoints(s);
   // `app`: started from the Mac or iPhone app (see compte-app.ts).
@@ -101,6 +111,7 @@ export async function startSignIn(options: { maxAge?: number; next?: string; app
     code_challenge: await sha256(pending.verifier),
     code_challenge_method: "S256",
     ...(options.maxAge !== undefined ? { max_age: String(options.maxAge) } : {}),
+    ...(options.twoFactors ? { acr_values: ACR_2FA } : {}),
   }).toString();
   return { url: url.href, cookie: Buffer.from(JSON.stringify(pending)).toString("base64url") };
 }
@@ -119,7 +130,8 @@ export async function finishSignIn(callbackUrl: string, cookie: string | undefin
     throw new Error("La connexion a expiré, recommence");
   }
   if (!pending?.state || params.get("state") !== pending.state) throw new Error("La connexion a expiré, recommence");
-  if (params.get("iss") && params.get("iss") !== s.issuer) throw new Error("Réponse d'un autre service");
+  // RFC 9207: the account always says who answered. A missing or different issuer is a mix-up attack.
+  if (params.get("iss") !== s.issuer) throw new Error("Réponse d'un autre service");
   if (params.get("error")) throw new Error(params.get("error") === "access_denied" ? "Accès refusé" : "La connexion a échoué");
   const code = params.get("code");
   if (!code) throw new Error("La connexion a échoué");
@@ -155,6 +167,9 @@ export async function finishSignIn(callbackUrl: string, cookie: string | undefin
     role: claims.role === "admin" ? "admin" : "member",
     twoFactor: claims.two_factor === true,
     authTime: claims.auth_time,
+    // Not refused here when two factors were asked and did not come: the callback then asks Cairn's own code.
+    level: claims.acr === ACR_2FA ? 2 : claims.acr === ACR_1FA ? 1 : 0,
+    amr: Array.isArray(claims.amr) ? claims.amr.filter((m): m is string => typeof m === "string") : [],
     // Only a path of this tool, never another site.
     next: /^\/(?![/\\])/.test(pending.next) ? pending.next : "/",
   };
