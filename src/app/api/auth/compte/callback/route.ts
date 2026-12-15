@@ -43,9 +43,11 @@ export async function GET(req: Request) {
     return fail("acces");
   }
   console.log(`[compte] connexion de ${person.email}${app ? " (app)" : ""}`);
-  if (app) return go(appReturn({ code: createHandoff(app, twoFactorRequired() && !person.twoFactor) }));
-  // The account stands in for the password. For the second factor, either the account has its own, or Cairn asks its code next.
-  if (twoFactorRequired() && !person.twoFactor) return go("/login?compte=code", `${COMPTE_OK_COOKIE}=${comptePass(config.clientSecret)}; Path=/api/auth/login; Max-Age=${COMPTE_OK_MAX_AGE}`);
+  // The account stands in for the password. For the second factor, either this sign-in to the account was made
+  // with two factors (its code or a passkey, COMPTE-26), or Cairn asks its own code next.
+  const needsCode = twoFactorRequired() && person.level < 2;
+  if (app) return go(appReturn({ code: createHandoff(app, needsCode) }));
+  if (needsCode) return go("/login?compte=code", `${COMPTE_OK_COOKIE}=${comptePass(config.clientSecret)}; Path=/api/auth/login; Max-Age=${COMPTE_OK_MAX_AGE}`);
   const session = await currentSessionToken();
   return go("/", session ? `${SESSION_COOKIE}=${session}; Path=/; Max-Age=${SESSION_MAX_AGE}` : undefined);
 }
